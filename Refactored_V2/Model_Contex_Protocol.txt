@@ -3,23 +3,34 @@
 ## Project Structure
 
 ```
-openfast_workflow/
+Refactored_V2/
 ├── main.py
-├── gui.py
+├── openfast_gui.py
+├── geometry.py
+├── geometry_variations.csv
+├── logo.ico
+├── openfast_gui.spec
 ├── processing/
 │   ├── __init__.py
 │   ├── converters.py
 │   ├── plotting.py
 │   ├── frequency.py
 │   └── dalembert.py
+├── tests/
+│   ├── testgeo.py
+│   └── test_openfast_gui.py
 └── utils/
     ├── __init__.py
     └── file_utils.py
 ```
 
 - `main.py` – Entry point; launches the Tkinter GUI.
-- `gui.py` – Tkinter application that orchestrates case generation, simulation runs, and post-processing.
-- `processing/` – Headless processing back-end (CSV conversion, plotting, frequency analysis, d’Alembert staticization).
+- `openfast_gui.py` – Tkinter application that orchestrates case generation, simulation runs, and post-processing.
+- `geometry.py` – Semi-submersible platform geometry and mass property calculations.
+- `geometry_variations.csv` – CSV file defining platform geometry design variations for batch runs.
+- `openfast_gui.spec` – PyInstaller spec file for building a standalone executable.
+- `processing/` – Headless processing back-end (CSV conversion, plotting, frequency analysis, d'Alembert staticization).
+- `tests/` – Test and demo scripts. Run from the project root or from within the `tests/` directory (sys.path is adjusted automatically).
 - `utils/` – Shared helpers (currently file parsing utilities).
 
 ---
@@ -30,11 +41,11 @@ openfast_workflow/
 
 | Name | Type | Purpose | Usage |
 | --- | --- | --- | --- |
-| `main` | function | Imports and invokes `gui.main()` to start the GUI. | Run `python main.py` or call programmatically: `import main; main.main()` |
+| `main` | function | Imports and invokes `openfast_gui.main()` to start the GUI. | Run `python main.py` or call programmatically: `import main; main.main()` |
 
 ---
 
-### `gui.py`
+### `openfast_gui.py`
 
 #### Module-Level Function
 

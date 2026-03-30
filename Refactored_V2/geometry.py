@@ -1,7 +1,7 @@
 import math
 
 # --- Global Constants ---
-STEEL_DENSITY = 12180  # kg/m^3
+STEEL_DENSITY = 6326.9  # kg/m^3
 WATER_DENSITY = 1025 # kg/m^3
 
 # --- Default Platform Data ---
@@ -9,14 +9,14 @@ WATER_DENSITY = 1025 # kg/m^3
 # They are used if the user does not provide their own values.
 DEFAULT_BRACES_DATA = {
     'radius': 0.8, 
-    'thickness': 0.0175, 
-    'upper_plane_z': 24.3,
-    'lower_plane_z': -20.0, 
+    'thickness': 0.150, 
+    'upper_plane_z': 9.56,
+    'lower_plane_z': -36.0, 
     'upper_juncture_radius': 22.87,
-    'lower_juncture_radius': 16.87, 
-    'cross_brace_main_col_z': -18.0,
+    'lower_juncture_radius': 25.87, 
+    'cross_brace_main_col_z': -26.9,
 }
-DEFAULT_BALLAST_MASS = 9.628E+6
+DEFAULT_BALLAST_MASS = 9.625E+6
 
 class SemiSubmersiblePlatform:
     """
