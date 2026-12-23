@@ -1,7 +1,14 @@
 """
 views/post_proc_tab.py
-=======================
+==================
 "3. Post-Process Results" tab view.
+
+Design System
+------------
+This module uses the design_system module for consistent:
+- Card-based layout with proper spacing
+- Professional color palette
+- Keyboard navigation support
 """
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
+from design_system import Colors, Spacing, Typography
 from viewmodels.app_viewmodel import AppViewModel
 from views.widgets.task_panel import TaskPanel
 
@@ -35,25 +43,50 @@ class PostProcTab(ttk.Frame):
     # ------------------------------------------------------------------
 
     def _build(self) -> None:
+        """Build the Post-Process tab UI with design system styling."""
         top_frame = ttk.Frame(self)
-        top_frame.pack(fill="x", pady=5, padx=10)
+        top_frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.LG)
 
-        # --- Directory config ---
-        config_frame = ttk.LabelFrame(top_frame, text="Configuration", padding="10")
-        config_frame.pack(fill="x", expand=True, side="left", padx=(0, 5))
-        ttk.Label(config_frame, text="Results Directory:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
+        # --- Directory config Card ---
+        config_frame = ttk.LabelFrame(
+            top_frame, 
+            text="Configuration", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        config_frame.pack(fill="x", expand=True, side="left", padx=(0, Spacing.SM))
+        
+        ttk.Label(
+            config_frame, 
+            text="Results Directory:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky="w", padx=(0, Spacing.SM), pady=Spacing.XS)
+        
         self._dir_var = tk.StringVar()
-        ttk.Entry(config_frame, textvariable=self._dir_var, width=50).grid(
-            row=0, column=1, sticky="ew", padx=5, pady=2
-        )
-        ttk.Button(config_frame, text="Browse", command=self._browse_dir).grid(
-            row=0, column=2, padx=5, pady=2
-        )
+        ttk.Entry(
+            config_frame, 
+            textvariable=self._dir_var, 
+            width=50,
+            style="TEntry",
+        ).grid(row=0, column=1, sticky="ew", padx=Spacing.SM, pady=Spacing.XS)
+        
+        ttk.Button(
+            config_frame, 
+            text="Browse", 
+            command=self._browse_dir,
+            style="TButton",
+        ).grid(row=0, column=2, padx=Spacing.SM, pady=Spacing.XS)
+        
         config_frame.columnconfigure(1, weight=1)
 
-        # --- Task flags ---
-        tasks_frame = ttk.LabelFrame(top_frame, text="Tasks to Run", padding="10")
-        tasks_frame.pack(fill="x", side="left", padx=5)
+        # --- Task flags Card ---
+        tasks_frame = ttk.LabelFrame(
+            top_frame, 
+            text="Tasks to Run", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        tasks_frame.pack(fill="x", side="left", padx=Spacing.SM)
 
         self._convert_var = tk.BooleanVar(value=True)
         self._dalembert_var = tk.BooleanVar(value=True)
@@ -61,25 +94,54 @@ class PostProcTab(ttk.Frame):
         self._freq_var = tk.BooleanVar(value=False)
         self._freq_col_var = tk.StringVar(value="PtfmHeave")
 
-        ttk.Checkbutton(tasks_frame, text="Convert .out to .csv", variable=self._convert_var).pack(anchor="w")
-        ttk.Checkbutton(tasks_frame, text="Run d'Alembert Analysis", variable=self._dalembert_var).pack(anchor="w")
-        ttk.Checkbutton(tasks_frame, text="Generate Plots", variable=self._plotting_var).pack(anchor="w")
+        ttk.Checkbutton(
+            tasks_frame, 
+            text="Convert .out to .csv", 
+            variable=self._convert_var,
+            style="TCheckbutton",
+        ).pack(anchor="w")
+        
+        ttk.Checkbutton(
+            tasks_frame, 
+            text="Run d'Alembert Analysis", 
+            variable=self._dalembert_var,
+            style="TCheckbutton",
+        ).pack(anchor="w")
+        
+        ttk.Checkbutton(
+            tasks_frame, 
+            text="Generate Plots", 
+            variable=self._plotting_var,
+            style="TCheckbutton",
+        ).pack(anchor="w")
 
         freq_frame = ttk.Frame(tasks_frame)
-        freq_frame.pack(anchor="w", fill="x", pady=(5, 0))
+        freq_frame.pack(anchor="w", fill="x", pady=(Spacing.SM, 0))
+        
         freq_check = ttk.Checkbutton(
-            freq_frame, text="Run Frequency Analysis on column:", variable=self._freq_var
+            freq_frame, 
+            text="Run Frequency Analysis on column:", 
+            variable=self._freq_var,
+            style="TCheckbutton",
         )
         freq_check.pack(side="left")
-        freq_entry = ttk.Entry(freq_frame, textvariable=self._freq_col_var, width=18)
-        freq_entry.pack(side="left", padx=5)
+        
+        freq_entry = ttk.Entry(
+            freq_frame, 
+            textvariable=self._freq_col_var, 
+            width=18,
+            style="TEntry",
+        )
+        freq_entry.pack(side="left", padx=Spacing.SM)
 
         if not SCIPY_AVAILABLE:
             freq_check.config(state="disabled")
             freq_entry.config(state="disabled")
             ttk.Label(
-                tasks_frame, text="(Frequency Analysis requires 'scipy')",
-                foreground="gray", font=("TkDefaultFont", 8),
+                tasks_frame, 
+                text="(Frequency Analysis requires 'scipy')",
+                foreground=Colors.TEXT_DISABLED,
+                font=("TkDefaultFont", Typography.SIZE_SMALL),
             ).pack(anchor="w")
 
         # --- Task panel ---

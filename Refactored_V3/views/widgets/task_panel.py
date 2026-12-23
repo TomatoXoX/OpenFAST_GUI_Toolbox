@@ -1,17 +1,22 @@
 """
 views/widgets/task_panel.py
-============================
+=========================
 Reusable composite widget: Treeview + action buttons + progress bar + log.
 
-Used by both the Run and Post-Process tabs.  It knows nothing about
-business logic; it exposes callbacks that the parent tab binds to
-ViewModel commands.
+Design System
+-------------
+This module uses the design_system module for consistent:
+- Card-based layout with proper spacing
+- Professional color palette
+- Accessible focus indicators
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import scrolledtext, ttk
 from typing import Any, Callable, Dict, Optional, Tuple
+
+from design_system import Colors, Spacing
 
 
 class TaskPanel(ttk.Frame):
@@ -58,40 +63,67 @@ class TaskPanel(ttk.Frame):
         super().__init__(parent)
         self._on_run = on_run
 
-        case_frame = ttk.LabelFrame(self, text=title, padding="10")
-        case_frame.pack(fill="both", expand=True, pady=5, padx=10)
+        # Card with design system styling
+        case_frame = ttk.LabelFrame(
+            self, 
+            text=title, 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        case_frame.pack(fill="both", expand=True, pady=Spacing.SM, padx=Spacing.MD)
 
-        # --- Button row ---
+        # --- Button row with design system spacing ---
         btn_frame = ttk.Frame(case_frame)
-        btn_frame.pack(fill="x", pady=5)
-        ttk.Button(btn_frame, text="Load Cases", command=on_load).pack(side="left", padx=5)
+        btn_frame.pack(fill="x", pady=Spacing.SM)
+        
+        ttk.Button(
+            btn_frame, 
+            text="Load Cases", 
+            command=on_load,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        
         self.tree = ttk.Treeview(
             ttk.Frame(case_frame),  # placeholder — placed below
             columns=columns,
             show="headings",
             selectmode="extended",
         )
+        
         ttk.Button(
-            btn_frame, text="Select All",
+            btn_frame, 
+            text="Select All",
             command=lambda: self.tree.selection_set(self.tree.get_children()),
-        ).pack(side="left", padx=5)
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        
         ttk.Button(
-            btn_frame, text="Deselect All",
+            btn_frame, 
+            text="Deselect All",
             command=lambda: self.tree.selection_set([]),
-        ).pack(side="left", padx=5)
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        
         self.run_button = ttk.Button(
             btn_frame,
             text=run_button_text,
             command=self._on_run_clicked,
             style="Accent.TButton",
         )
-        self.run_button.pack(side="left", padx=20)
+        self.run_button.pack(side="left", padx=Spacing.LG)
 
-        # --- Treeview ---
+        # --- Treeview with design system ---
+
         list_frame = ttk.Frame(case_frame)
         list_frame.pack(fill="both", expand=True)
 
-        self.tree = ttk.Treeview(list_frame, columns=columns, show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(
+            list_frame, 
+            columns=columns, 
+            show="headings", 
+            selectmode="extended",
+            style="Treeview",
+        )
         self.tree.heading("#0", text="Test Case")
         self.tree.column("#0", width=200, anchor="w")
         for col, width in col_widths.items():
@@ -110,21 +142,29 @@ class TaskPanel(ttk.Frame):
         if on_context_menu:
             self.tree.bind("<Button-3>", lambda e: on_context_menu(e, self.tree))
 
-        # --- Progress bar ---
+        # --- Progress bar with design system ---
         self.progress_var = tk.DoubleVar()
-        self.progress_bar = ttk.Progressbar(case_frame, variable=self.progress_var, maximum=100)
-        self.progress_bar.pack(fill="x", pady=5, side="bottom")
+        self.progress_bar = ttk.Progressbar(
+            case_frame, 
+            variable=self.progress_var, 
+            maximum=100,
+            style="Horizontal.TProgressbar",
+        )
+        self.progress_bar.pack(fill="x", pady=Spacing.SM, side="bottom")
 
-        # --- Log widget ---
-        log_frame = ttk.LabelFrame(case_frame, text="Execution Log", padding="5")
-        log_frame.pack(fill="both", expand=True, pady=5)
+        # --- Log widget with design system ---
+        log_frame = ttk.LabelFrame(case_frame, text="Execution Log", padding=Spacing.SM)
+        log_frame.pack(fill="both", expand=True, pady=Spacing.SM)
         self.log_widget = scrolledtext.ScrolledText(
             log_frame,
             height=8,
             wrap=tk.WORD,
-            bg="#f0f0f0",
-            relief="sunken",
+            bg=Colors.BG_PRIMARY,
+            fg=Colors.TEXT_PRIMARY,
+            relief="solid",
             borderwidth=1,
+            font=("Consolas", 9),
+            insertbackground=Colors.TEXT_PRIMARY,
         )
         self.log_widget.pack(fill="both", expand=True)
 

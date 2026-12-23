@@ -1,6 +1,6 @@
 """
 views/widgets/parameter_row.py
-================================
+===============================
 A single-row Tkinter widget for configuring one parameter variation.
 
 Responsibilities
@@ -13,6 +13,13 @@ Responsibilities
 * Call an ``on_change`` callback whenever any value changes (so the
   ViewModel can recompute the total case count).
 
+Design System
+-------------
+This module uses the design_system module for consistent:
+- Proper spacing (4px grid)
+- Professional color palette
+- Accessible focus indicators
+
 This widget interacts with the rest of the app only through callbacks —
 it never imports the ViewModel or any core module directly.
 """
@@ -21,6 +28,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Dict, Optional
+
+from design_system import Colors, Spacing
 
 
 class ParameterRow(ttk.Frame):

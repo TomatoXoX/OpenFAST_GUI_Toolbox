@@ -1,11 +1,18 @@
 """
 views/setup_tab.py
-==================
+=================
 "1. Setup Cases" tab view.
 
 All user actions are delegated to the ViewModel via Commands or direct
 method calls.  This file imports tkinter freely but never contains
 business logic.
+
+Design System
+------------
+This module uses the design_system module for consistent:
+- Card-based layout with proper spacing
+- Professional color palette
+- Keyboard navigation support
 """
 from __future__ import annotations
 
@@ -15,6 +22,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any, Dict, List, Optional
 
+from design_system import Colors, Spacing, Typography
 from core.models import ParameterVariation
 from viewmodels.app_viewmodel import AppViewModel
 from views.widgets.parameter_row import ParameterRow
@@ -37,12 +45,15 @@ class SetupTab(ttk.Frame):
     # ------------------------------------------------------------------
 
     def _build(self) -> None:
+        """Build the Setup tab UI with design system styling."""
+        # Main container with padding
         main_frame = ttk.Frame(self)
-        main_frame.pack(fill="both", expand=True, padx=5, pady=5)
+        main_frame.pack(fill="both", expand=True, padx=Spacing.MD, pady=Spacing.MD)
 
-        canvas = tk.Canvas(main_frame, highlightthickness=0)
+        # Scrollable canvas for parameter configurations
+        canvas = tk.Canvas(main_frame, highlightthickness=0, bg=Colors.BG_PRIMARY)
         scrollbar = ttk.Scrollbar(main_frame, orient="vertical", command=canvas.yview)
-        self._scroll_frame = ttk.Frame(canvas)
+        self._scroll_frame = ttk.Frame(canvas, style="TextArea.TFrame")
         self._scroll_frame.bind(
             "<Configure>",
             lambda e: canvas.configure(scrollregion=canvas.bbox("all")),
@@ -58,6 +69,9 @@ class SetupTab(ttk.Frame):
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # Configure canvas background
+        canvas.configure(bg=Colors.BG_PRIMARY)
+
         sf = self._scroll_frame
         self._build_file_selection(sf)
         self._build_test_config(sf)
@@ -66,105 +80,268 @@ class SetupTab(ttk.Frame):
         self._build_parameter_section(sf)
         self._build_action_section(sf)
 
-        # Log area at the bottom
-        log_frame = ttk.LabelFrame(self, text="Output Log", padding="10")
-        log_frame.pack(fill="x", side="bottom", pady=5, padx=5)
+        # Log area at the bottom with design system styling
+        log_frame = ttk.LabelFrame(self, text="Output Log", padding=Spacing.MD)
+        log_frame.pack(fill="x", side="bottom", pady=(Spacing.SM, 0), padx=Spacing.MD)
+        
+        # Log widget with professional styling
         self._log_widget = scrolledtext.ScrolledText(
-            log_frame, height=6, wrap=tk.WORD, bg="#f0f0f0", relief="sunken", borderwidth=1
+            log_frame, 
+            height=6, 
+            wrap=tk.WORD, 
+            bg=Colors.BG_PRIMARY,
+            fg=Colors.TEXT_PRIMARY,
+            relief="solid", 
+            borderwidth=1,
+            font=("Consolas", 9),
+            insertbackground=Colors.TEXT_PRIMARY,
         )
         self._log_widget.pack(fill="both", expand=False)
+        
+        # Apply focus ring to log for accessibility
+        self._log_widget.config(highlightthickness=1)
+        self._log_widget.config(highlightbackground=Colors.BORDER)
 
     def _build_file_selection(self, parent: ttk.Frame) -> None:
-        frame = ttk.LabelFrame(parent, text="File Selection", padding="10")
-        frame.pack(fill="x", pady=5, padx=5)
+        """Build file selection card with design system styling."""
+        frame = ttk.LabelFrame(
+            parent, 
+            text="File Selection", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.SM)
 
-        ttk.Label(frame, text="Base FST File:").grid(row=0, column=0, sticky=tk.W, padx=5)
-        self._fst_entry = ttk.Entry(frame, width=60)
-        self._fst_entry.grid(row=0, column=1, padx=5, sticky=tk.EW)
-        ttk.Button(frame, text="Browse", command=self._browse_fst).grid(row=0, column=2, padx=5)
-
-        ttk.Label(frame, text="Output Directory:").grid(row=1, column=0, sticky=tk.W, padx=5, pady=5)
-        self._output_entry = ttk.Entry(frame, width=60)
-        self._output_entry.grid(row=1, column=1, padx=5, pady=5, sticky=tk.EW)
-        ttk.Button(frame, text="Browse", command=self._browse_output).grid(row=1, column=2, padx=5, pady=5)
+        # Row 1: Base FST File
+        row1 = ttk.Frame(frame)
+        row1.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row1, 
+            text="Base FST File:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky=tk.W, padx=(0, Spacing.SM))
+        
+        self._fst_entry = ttk.Entry(
+            row1, 
+            width=60,
+            style="TEntry",
+        )
+        self._fst_entry.grid(row=0, column=1, padx=Spacing.SM, sticky=tk.EW)
+        
+        ttk.Button(
+            row1, 
+            text="Browse", 
+            command=self._browse_fst,
+            style="TButton",
+        ).grid(row=0, column=2, padx=Spacing.SM)
+        
+        # Row 2: Output Directory
+        row2 = ttk.Frame(frame)
+        row2.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row2, 
+            text="Output Directory:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky=tk.W, padx=(0, Spacing.SM))
+        
+        self._output_entry = ttk.Entry(
+            row2, 
+            width=60,
+            style="TEntry",
+        )
+        self._output_entry.grid(row=0, column=1, padx=Spacing.SM, pady=Spacing.SM, sticky=tk.EW)
+        
+        ttk.Button(
+            row2, 
+            text="Browse", 
+            command=self._browse_output,
+            style="TButton",
+        ).grid(row=0, column=2, padx=Spacing.SM, pady=Spacing.SM)
+        
         frame.columnconfigure(1, weight=1)
 
     def _build_test_config(self, parent: ttk.Frame) -> None:
-        frame = ttk.LabelFrame(parent, text="Test Configuration", padding="10")
-        frame.pack(fill="x", pady=5, padx=5)
+        """Build test configuration card with design system styling."""
+        frame = ttk.LabelFrame(
+            parent, 
+            text="Test Configuration", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.SM)
 
-        ttk.Label(frame, text="Number of Test Cases:").grid(row=0, column=0, sticky=tk.W, padx=5)
+        # Number of Test Cases
+        row1 = ttk.Frame(frame)
+        row1.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row1, 
+            text="Number of Test Cases:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky=tk.W, padx=(0, Spacing.SM))
+        
         self._num_cases_var = tk.IntVar(value=10)
         self._num_cases_spinbox = ttk.Spinbox(
-            frame, from_=2, to=10000, textvariable=self._num_cases_var, width=10
+            row1, 
+            from_=2, 
+            to=10000, 
+            textvariable=self._num_cases_var, 
+            width=10,
+            style="TSpinbox",
         )
-        self._num_cases_spinbox.grid(row=0, column=1, sticky=tk.W, padx=5)
+        self._num_cases_spinbox.grid(row=0, column=1, sticky=tk.W, padx=Spacing.SM)
 
-        ttk.Label(frame, text="Parameter Distribution:").grid(row=1, column=0, sticky=tk.W, padx=5, pady=5)
+        # Parameter Distribution
+        row2 = ttk.Frame(frame)
+        row2.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row2, 
+            text="Parameter Distribution:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky=tk.W, padx=(0, Spacing.SM), pady=Spacing.SM)
+        
         self._dist_var = tk.StringVar(value="grid_search")
         dist_combo = ttk.Combobox(
-            frame,
+            row2,
             textvariable=self._dist_var,
             values=["grid_search", "csv_columnwise", "latin_hypercube", "uniform", "normal"],
             width=20,
             state="readonly",
+            style="TCombobox",
         )
-        dist_combo.grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
+        dist_combo.grid(row=0, column=1, sticky=tk.W, padx=Spacing.SM, pady=Spacing.SM)
         dist_combo.bind("<<ComboboxSelected>>", self._on_distribution_change)
 
+        # Help text with design system styling
         self._dist_help = ttk.Label(
-            frame, text="Controls how parameters are varied.", foreground="gray",
-            font=("TkDefaultFont", 9, "italic"),
+            frame, 
+            text="Controls how parameters are varied.",
+            foreground=Colors.TEXT_SECONDARY,
+            font=("TkDefaultFont", Typography.SIZE_SMALL, "italic"),
         )
-        self._dist_help.grid(row=1, column=2, sticky="w", padx=10)
-        ttk.Button(frame, text="Refresh", command=self._on_distribution_change).grid(
-            row=1, column=3, padx=5, pady=5
-        )
-        frame.columnconfigure(2, weight=1)
+        self._dist_help.pack(anchor="w", padx=(Spacing.XXL, 0), pady=(0, Spacing.SM))
+        
+        # Refresh button
+        ttk.Button(
+            frame, 
+            text="Refresh", 
+            command=self._on_distribution_change,
+            style="TButton",
+        ).pack(anchor="e", pady=Spacing.SM)
+        
+        frame.columnconfigure(1, weight=1)
 
     def _build_geometry_section(self, parent: ttk.Frame) -> None:
-        frame = ttk.LabelFrame(parent, text="Geometry Import (Optional)", padding="10")
-        frame.pack(fill="x", pady=5, padx=5)
-
-        ttk.Label(frame, text="Geometry CSV File:").grid(row=0, column=0, sticky=tk.W, padx=5)
-        self._geo_entry = ttk.Entry(frame, width=60, state="readonly")
-        self._geo_entry.grid(row=0, column=1, padx=5, sticky=tk.EW)
-        ttk.Button(frame, text="Browse & Import", command=self._browse_geometry_csv).grid(
-            row=0, column=2, padx=5
+        """Build geometry import card with design system styling."""
+        frame = ttk.LabelFrame(
+            parent, 
+            text="Geometry Import (Optional)", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
         )
-        self._geo_status_lbl = ttk.Label(frame, text="No geometry file loaded.", foreground="gray")
-        self._geo_status_lbl.grid(row=1, column=1, sticky="w", padx=5, pady=(2, 0))
+        frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.SM)
+
+        # Geometry CSV File row
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row, 
+            text="Geometry CSV File:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky=tk.W, padx=(0, Spacing.SM))
+        
+        self._geo_entry = ttk.Entry(
+            row, 
+            width=60, 
+            state="readonly",
+            style="TEntry",
+        )
+        self._geo_entry.grid(row=0, column=1, padx=Spacing.SM, sticky=tk.EW)
+        
+        ttk.Button(
+            row, 
+            text="Browse & Import", 
+            command=self._browse_geometry_csv,
+            style="TButton",
+        ).grid(row=0, column=2, padx=Spacing.SM)
+        
+        # Status label with professional styling
+        self._geo_status_lbl = ttk.Label(
+            frame, 
+            text="No geometry file loaded.",
+            foreground=Colors.TEXT_SECONDARY,
+            style="Caption.TLabel",
+        )
+        self._geo_status_lbl.pack(anchor="w", padx=(Spacing.XXL, 0), pady=(Spacing.XS, 0))
+        
         frame.columnconfigure(1, weight=1)
 
     def _build_parameter_discovery(self, parent: ttk.Frame) -> None:
-        frame = ttk.LabelFrame(parent, text="Parameter Discovery", padding="10")
-        frame.pack(fill="x", pady=5, padx=5)
+        """Build parameter discovery card with design system styling."""
+        frame = ttk.LabelFrame(
+            parent, 
+            text="Parameter Discovery", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.SM)
+        
+        # Center the content
+        content = ttk.Frame(frame)
+        content.pack()
+        
         ttk.Button(
-            frame, text="Discover Parameters",
+            content, 
+            text="Discover Parameters",
             command=self._discover_parameters,
             style="Accent.TButton",
-        ).pack(side="left", padx=5)
+        ).pack(side="left", padx=Spacing.SM)
+        
         self._discovery_status_lbl = ttk.Label(
-            frame, text="Select a .fst file and click 'Discover Parameters'"
+            content, 
+            text="Select a .fst file and click 'Discover Parameters'",
+            style="Caption.TLabel",
         )
-        self._discovery_status_lbl.pack(side="left", padx=20)
+        self._discovery_status_lbl.pack(side="left", padx=Spacing.LG)
 
     def _build_parameter_section(self, parent: ttk.Frame) -> None:
-        frame = ttk.LabelFrame(parent, text="Parameter Configuration", padding="10")
-        frame.pack(fill="x", pady=5, padx=5)
+        """Build parameter configuration card with design system styling."""
+        frame = ttk.LabelFrame(
+            parent, 
+            text="Parameter Configuration", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.SM)
 
+        # Control buttons
         ctrl = ttk.Frame(frame)
-        ctrl.pack(fill="x", pady=5)
-        ttk.Button(ctrl, text="Add from Discovery", command=self._show_param_selector).pack(side="left", padx=5)
-        ttk.Button(ctrl, text="Clear All", command=self._clear_parameters).pack(side="left", padx=5)
+        ctrl.pack(fill="x", pady=Spacing.SM)
+        ttk.Button(
+            ctrl, 
+            text="Add from Discovery", 
+            command=self._show_param_selector,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        ttk.Button(
+            ctrl, 
+            text="Clear All", 
+            command=self._clear_parameters,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
 
+        # Scrollable parameter list
         scroll_container = ttk.Frame(frame, height=250)
-        scroll_container.pack(fill="x", pady=5)
+        scroll_container.pack(fill="x", pady=Spacing.SM)
         scroll_container.pack_propagate(False)
 
-        canvas = tk.Canvas(scroll_container, bg="white", highlightthickness=0)
+        canvas = tk.Canvas(scroll_container, bg=Colors.BG_PRIMARY, highlightthickness=0)
         scrollbar = ttk.Scrollbar(scroll_container, orient="vertical", command=canvas.yview)
-        self._param_list_frame = ttk.Frame(canvas)
+        self._param_list_frame = ttk.Frame(canvas, style="TextArea.TFrame")
         self._param_list_frame.bind(
             "<Configure>",
             lambda e: canvas.configure(scrollregion=canvas.bbox("all")),
@@ -179,16 +356,39 @@ class SetupTab(ttk.Frame):
         )
 
     def _build_action_section(self, parent: ttk.Frame) -> None:
-        frame = ttk.Frame(parent, padding="5")
-        frame.pack(fill="x", pady=10)
+        """Build action buttons card with design system styling."""
+        frame = ttk.Frame(parent, padding=Spacing.MD)
+        frame.pack(fill="x", pady=Spacing.LG)
+        
+        # Primary action - Generate
         ttk.Button(
-            frame, text="Generate Test Cases",
+            frame, 
+            text="Generate Test Cases",
             command=self._generate_cases,
             style="Accent.TButton",
-        ).pack(side="left", padx=5)
-        ttk.Button(frame, text="Load Configuration", command=self._load_config).pack(side="left", padx=5)
-        ttk.Button(frame, text="Save Configuration", command=self._save_config).pack(side="left", padx=5)
-        ttk.Button(frame, text="View File Structure", command=self._show_file_structure).pack(side="left", padx=5)
+        ).pack(side="left", padx=Spacing.SM)
+        
+        # Secondary actions
+        ttk.Button(
+            frame, 
+            text="Load Configuration", 
+            command=self._load_config,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        
+        ttk.Button(
+            frame, 
+            text="Save Configuration", 
+            command=self._save_config,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
+        
+        ttk.Button(
+            frame, 
+            text="View File Structure", 
+            command=self._show_file_structure,
+            style="TButton",
+        ).pack(side="left", padx=Spacing.SM)
 
     # ------------------------------------------------------------------
     # VM bindings
@@ -200,8 +400,16 @@ class SetupTab(ttk.Frame):
         # Sync text entries from VM → widget on change
         vm.subscribe("base_fst_path", lambda o, n: self._sync_entry(self._fst_entry, n))
         vm.subscribe("output_dir", lambda o, n: self._sync_entry(self._output_entry, n))
-        vm.subscribe("discovery_status", lambda o, n: self._discovery_status_lbl.config(text=n))
-        vm.subscribe("geometry_status", lambda o, n: self._geo_status_lbl.config(text=n))
+        
+        # Discovery and geometry status updates
+        def update_discovery_status(o, n):
+            self._discovery_status_lbl.config(text=n)
+        vm.subscribe("discovery_status", update_discovery_status)
+        
+        def update_geometry_status(o, n):
+            self._geo_status_lbl.config(text=n)
+        vm.subscribe("geometry_status", update_geometry_status)
+        
         vm.subscribe("geometry_csv_path", lambda o, n: self._sync_entry_readonly(self._geo_entry, n))
         vm.subscribe("num_cases", lambda o, n: self._num_cases_var.set(n))
         vm.subscribe("distribution", lambda o, n: self._dist_var.set(n))

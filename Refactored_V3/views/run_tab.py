@@ -1,7 +1,14 @@
 """
 views/run_tab.py
-=================
+============
 "2. Run Simulations" tab view.
+
+Design System
+------------
+This module uses the design_system module for consistent:
+- Card-based layout with proper spacing
+- Professional color palette
+- Keyboard navigation support
 """
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
+from design_system import Colors, Spacing
 from viewmodels.app_viewmodel import AppViewModel
 from views.widgets.task_panel import TaskPanel
 
@@ -30,28 +38,61 @@ class RunTab(ttk.Frame):
     # ------------------------------------------------------------------
 
     def _build(self) -> None:
-        # --- Configuration ---
-        config_frame = ttk.LabelFrame(self, text="Run Configuration", padding="10")
-        config_frame.pack(fill="x", pady=5, padx=10)
+        """Build the Run tab UI with design system styling."""
+        # --- Configuration Card ---
+        config_frame = ttk.LabelFrame(
+            self, 
+            text="Run Configuration", 
+            padding=Spacing.MD,
+            style="Card.TLabelframe",
+        )
+        config_frame.pack(fill="x", pady=Spacing.SM, padx=Spacing.LG)
 
-        ttk.Label(config_frame, text="OpenFAST Path:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
+        # OpenFAST Path row
+        row1 = ttk.Frame(config_frame)
+        row1.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row1, 
+            text="OpenFAST Path:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky="w", padx=(0, Spacing.SM), pady=Spacing.XS)
+        
         self._exe_var = tk.StringVar()
-        ttk.Entry(config_frame, textvariable=self._exe_var, width=50).grid(
-            row=0, column=1, sticky="ew", padx=5, pady=2
-        )
-        ttk.Button(config_frame, text="Browse", command=self._browse_exe).grid(
-            row=0, column=2, padx=5, pady=2
-        )
+        ttk.Entry(
+            row1, 
+            textvariable=self._exe_var, 
+            width=50,
+            style="TEntry",
+        ).grid(row=0, column=1, sticky="ew", padx=Spacing.SM, pady=Spacing.XS)
+        
+        ttk.Button(
+            row1, 
+            text="Browse", 
+            command=self._browse_exe,
+            style="TButton",
+        ).grid(row=0, column=2, padx=Spacing.SM, pady=Spacing.XS)
 
-        ttk.Label(config_frame, text="Parallel runs:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
+        # Parallel runs row
+        row2 = ttk.Frame(config_frame)
+        row2.pack(fill="x", pady=Spacing.XS)
+        
+        ttk.Label(
+            row2, 
+            text="Parallel runs:",
+            style="TLabel",
+        ).grid(row=0, column=0, sticky="w", padx=(0, Spacing.SM), pady=Spacing.XS)
+        
         self._threads_var = tk.IntVar(value=1)
         ttk.Spinbox(
-            config_frame,
+            row2,
             from_=1,
             to=os.cpu_count() or 8,
             textvariable=self._threads_var,
             width=8,
-        ).grid(row=1, column=1, sticky="w", padx=5, pady=2)
+            style="TSpinbox",
+        ).grid(row=0, column=1, sticky="w", padx=Spacing.SM, pady=Spacing.XS)
+        
         config_frame.columnconfigure(1, weight=1)
 
         # --- Task panel ---
