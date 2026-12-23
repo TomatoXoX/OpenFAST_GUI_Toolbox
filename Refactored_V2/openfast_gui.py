@@ -121,7 +121,8 @@ class OpenFASTTestCaseGUI:
     POST_PROC_TAB_NAME = "3. Post-Process Results"
     DEFAULT_ANALYSIS_START_TIME = 300.0
     SAMPLING_DISTRIBUTIONS = {"latin_hypercube", "uniform", "normal"}
-
+    LOG_WIDGET_MAX_LINES = 6000
+    LOG_WIDGET_PURGE_CHUNK = 800
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("OpenFAST Test Case Workflow Manager")
@@ -134,7 +135,7 @@ class OpenFASTTestCaseGUI:
 
         self.process_queue()
         self.log("Welcome to the OpenFAST Workflow Manager!")
-
+    
     def _set_app_icon(self) -> None:
         try:
             icon_path = Path(__file__).parent / "logo.ico"
@@ -142,7 +143,28 @@ class OpenFASTTestCaseGUI:
                 self.root.iconbitmap(str(icon_path))
         except Exception as exc:  # pragma: no cover - GUI integration
             print(f"Could not load custom icon: {exc}")
+    def _append_to_log_widget(self, widget: scrolledtext.ScrolledText, message: str) -> None:
+        """Insert a line into a log widget and trim its size if necessary."""
+        normalized = message.rstrip("\n") + "\n"
+        widget.insert(tk.END, normalized)
+        widget.see(tk.END)
+        self._trim_log_widget(widget)
 
+    def _trim_log_widget(self, widget: scrolledtext.ScrolledText) -> None:
+        """Keep only the most recent LOG_WIDGET_MAX_LINES lines in a log widget."""
+        try:
+            line_count = int(widget.index("end-1c").split(".")[0])
+        except tk.TclError:
+            return
+
+        if line_count > self.LOG_WIDGET_MAX_LINES:
+            delete_to = max(1, line_count - self.LOG_WIDGET_MAX_LINES + self.LOG_WIDGET_PURGE_CHUNK)
+            widget.delete("1.0", f"{delete_to}.0")    
+    def log(self, message: str) -> None:
+        timestamped = f"[{datetime.now().strftime('%H:%M:%S')}] {message}"
+        self._append_to_log_widget(self.setup_log, timestamped)
+        self.root.update_idletasks()
+            
     def _setup_style(self) -> None:
         style = ttk.Style()
         style.theme_use("clam")
@@ -173,6 +195,9 @@ class OpenFASTTestCaseGUI:
                 "progress_lock": threading.Lock(),
                 "completed": 0,
                 "total": 0,
+                "stop_event": threading.Event(),
+                "active_processes": {},
+                "active_process_lock": threading.Lock(),
             },
             "post_proc": {
                 "cases": {},
@@ -180,6 +205,7 @@ class OpenFASTTestCaseGUI:
                 "progress_lock": threading.Lock(),
                 "completed": 0,
                 "total": 0,
+                "stop_event": threading.Event(),
             },
         }
         self.plotting_lock = threading.Lock()
@@ -254,7 +280,7 @@ class OpenFASTTestCaseGUI:
     def create_run_tab(self, parent_frame: ttk.Frame) -> None:
         config_frame = ttk.LabelFrame(parent_frame, text="Run Configuration", padding="10")
         config_frame.pack(fill="x", pady=5, padx=10)
-
+        
         ttk.Label(config_frame, text="OpenFAST Path:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
         ttk.Entry(config_frame, textvariable=self.openfast_exe, width=50).grid(
             row=0, column=1, sticky="ew", padx=5, pady=2
@@ -1337,7 +1363,12 @@ class OpenFASTTestCaseGUI:
             self.message_queue.put(("run_log", f"--- Running {case_name} ---"))
             start_time = datetime.now()
 
+            process = None
+            log_file_handle = None
+            log_file_path = case_path / f"{case_name}_openfast.log"
+
             try:
+                log_file_handle = log_file_path.open("w", encoding="utf-8")
                 cmd = [self.openfast_exe.get(), case_data["fst_file"]]
                 process = subprocess.Popen(
                     cmd,
@@ -1347,13 +1378,15 @@ class OpenFASTTestCaseGUI:
                     text=True,
                     encoding="utf-8",
                     errors="ignore",
+                    bufsize=1,
                 )
 
                 has_error = False
                 error_keywords = ["error:", "error ", "aborting", "failed", "fortran runtime error"]
 
                 for line in iter(process.stdout.readline, ""):
-                    log_line = f"[{case_name}] {line.strip()}"
+                    log_file_handle.write(line)
+                    log_line = f"[{case_name}] {line.rstrip()}"
                     self.message_queue.put(("run_log", log_line))
                     if any(keyword in line.lower() for keyword in error_keywords):
                         has_error = True
@@ -1368,6 +1401,8 @@ class OpenFASTTestCaseGUI:
                     result = "Success"
                     status = "Completed"
 
+                self.message_queue.put(("run_log", f"[{case_name}] Full OpenFAST log saved to '{log_file_path.name}'"))
+
             except Exception as exc:
                 runtime = (datetime.now() - start_time).total_seconds()
                 result = f"Exception: {exc}"
@@ -1375,6 +1410,11 @@ class OpenFASTTestCaseGUI:
                 self.message_queue.put(
                     ("run_log", f"FATAL ERROR launching {case_name}: {exc}\n{traceback.format_exc()}")
                 )
+            finally:
+                if process and process.stdout:
+                    process.stdout.close()
+                if log_file_handle:
+                    log_file_handle.close()
 
             self.message_queue.put(("run_tree_update", (item_id, "Status", status)))
             self.message_queue.put(("run_tree_update", (item_id, "Result", result)))
@@ -1387,6 +1427,8 @@ class OpenFASTTestCaseGUI:
 
             self.task_data["run"]["job_queue"].task_done()
             gc.collect()
+
+
 
     def post_proc_worker(self) -> None:
         while True:
@@ -1440,8 +1482,9 @@ class OpenFASTTestCaseGUI:
             self.message_queue.put(
                 ("post_proc_log", f"[{case_name}] WARNING: Multiple .out files found, using '{main_out_file.name}'")
             )
-
-        csv_path = main_out_file.with_suffix(".csv")
+        folder_name = case_path.name
+        csv_name = f"{folder_name}_{main_out_file.name}".replace('.out', '.csv')
+        csv_path = case_path / csv_name
         overall_success = True
 
         analysis_start_time = self.DEFAULT_ANALYSIS_START_TIME
@@ -1676,8 +1719,7 @@ class OpenFASTTestCaseGUI:
                 msg_type, msg_data = self.message_queue.get_nowait()
                 if msg_type.endswith("_log"):
                     log_widget = getattr(self, msg_type)
-                    log_widget.insert(tk.END, msg_data + "\n")
-                    log_widget.see(tk.END)
+                    self._append_to_log_widget(log_widget, msg_data)
                 elif msg_type.endswith("_tree_update"):
                     tree = self.run_widgets["tree"] if "run" in msg_type else self.post_proc_widgets["tree"]
                     item_id, column, value = msg_data
