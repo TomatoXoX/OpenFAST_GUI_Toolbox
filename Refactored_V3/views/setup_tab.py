@@ -37,6 +37,7 @@ class SetupTab(ttk.Frame):
         super().__init__(parent)
         self._vm = vm
         self._param_rows: List[ParameterRow] = []
+        self._editing_rows = False  # True while this tab changes the VM list itself
         self._build()
         self._bind_vm()
 
@@ -504,21 +505,31 @@ class SetupTab(ttk.Frame):
         from core.models import ParameterVariation
         pinfo = self._vm.discovered_parameters[file_key][param_name]
         variation = ParameterVariation(param_info=pinfo, **kwargs)
-        self._vm.add_parameter_variation(variation)
+        self._editing_rows = True
+        try:
+            self._vm.add_parameter_variation(variation)
+        finally:
+            self._editing_rows = False
         self._update_total_cases()
 
     def _remove_param_row(self, row: ParameterRow) -> None:
         # Remove from ViewModel
-        for v in list(self._vm.parameter_variations):
-            if v.param_info.file_key == row.file_key and v.param_info.name == row.param_name:
-                self._vm.remove_parameter_variation(v)
-                break
+        self._editing_rows = True
+        try:
+            for v in list(self._vm.parameter_variations):
+                if v.param_info.file_key == row.file_key and v.param_info.name == row.param_name:
+                    self._vm.remove_parameter_variation(v)
+                    break
+        finally:
+            self._editing_rows = False
         row.destroy()
         self._param_rows.remove(row)
         self._update_total_cases()
 
     def _refresh_param_rows(self) -> None:
         """Called when VM's parameter_variations list changes externally (e.g. load config)."""
+        if self._editing_rows:
+            return  # rows already match; rebuilding would discard typed values
         # Rebuild all rows from scratch
         for r in self._param_rows:
             r.destroy()
@@ -538,6 +549,7 @@ class SetupTab(ttk.Frame):
                 on_remove=self._remove_param_row,
                 on_change=self._update_total_cases,
             )
+            row.set_from_variation(v)
             row.pack(fill="x", pady=4, padx=2)
             row.apply_distribution_mode(self._dist_var.get())
             self._param_rows.append(row)
@@ -562,10 +574,28 @@ class SetupTab(ttk.Frame):
 
     def _generate_cases(self) -> None:
         # Sync all param row data to VM before generating
-        self._sync_variations_to_vm()
+        if not self._try_sync_variations():
+            return
         self._vm._do_generate_cases(
-            confirm_large=lambda n: messagebox.askyesno("Large Job", f"Generate {n} cases?")
+            confirm_large=lambda n: messagebox.askyesno("Large Job", f"Generate {n} cases?"),
+            confirm_overwrite=lambda n: messagebox.askyesno(
+                "Replace existing cases?",
+                f"{self._vm.output_dir}\n\nalready contains {n} generated case(s). "
+                "Generating again permanently deletes those case folders, including "
+                "any simulation results in them.\n\nContinue?",
+                icon="warning",
+                default="no",
+            ),
         )
+
+    def _try_sync_variations(self) -> bool:
+        """Sync the rows to the VM; report invalid input instead of raising."""
+        try:
+            self._sync_variations_to_vm()
+            return True
+        except (tk.TclError, ValueError) as exc:
+            messagebox.showerror("Invalid parameter value", str(exc))
+            return False
 
     def _sync_variations_to_vm(self) -> None:
         """Push current row widget values back into VM's ParameterVariation objects."""
@@ -576,6 +606,8 @@ class SetupTab(ttk.Frame):
                     setattr(variation, k, v)
 
     def _save_config(self) -> None:
+        if not self._try_sync_variations():
+            return
         path = filedialog.asksaveasfilename(
             title="Save Configuration",
             defaultextension=".json",

@@ -17,6 +17,7 @@ from __future__ import annotations
 import itertools
 import json
 import logging
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +44,10 @@ from core.geometry_service import calculate_platform_properties
 
 logger = logging.getLogger(__name__)
 
+# Folder names this module creates.  Only these are ever removed on regeneration.
+_CASE_DIR_PATTERN = re.compile(r"case_\d{4,}_geom_.+")
+_SUMMARY_FILENAME = "test_cases_summary.json"
+
 
 # ---------------------------------------------------------------------------
 # Public entry point
@@ -59,6 +64,7 @@ def generate_test_cases(
     num_samples: int,
     log: Optional[Callable[[str], None]] = None,
     confirm_large: Optional[Callable[[int], bool]] = None,
+    confirm_overwrite: Optional[Callable[[int], bool]] = None,
 ) -> List[CaseInfo]:
     """
     Generate all test-case directories under *output_path*.
@@ -68,7 +74,8 @@ def generate_test_cases(
     base_fst_path:
         Root ``.fst`` file (used only for metadata).
     output_path:
-        Root output directory.  Will be created; existing content removed.
+        Root output directory, created if needed.  Previously generated case
+        folders are replaced (see *confirm_overwrite*); other content is kept.
     file_structure:
         Mapping from file_key → :class:`FileInfo` (from parameter discovery).
     discovered_parameters:
@@ -86,6 +93,11 @@ def generate_test_cases(
     confirm_large:
         Optional ``(total_cases: int) -> bool``.  Called when total > 10 000.
         Return ``False`` to abort.
+    confirm_overwrite:
+        Optional ``(existing_cases: int) -> bool``.  Called when *output_path*
+        already holds generated cases, which may include simulation results.
+        Return ``False`` to abort.  Without it, existing cases raise
+        :class:`FileExistsError` instead of being deleted.
 
     Returns
     -------
@@ -112,7 +124,18 @@ def generate_test_cases(
             return []
 
     # -- Create output directory --
-    shutil.rmtree(output_path, ignore_errors=True)
+    existing = find_existing_case_dirs(output_path)
+    if existing:
+        if confirm_overwrite is None:
+            raise FileExistsError(
+                f"'{output_path}' already contains {len(existing)} generated case(s)."
+            )
+        if not confirm_overwrite(len(existing)):
+            _log(log, "Generation cancelled; existing cases were kept.")
+            return []
+        (output_path / _SUMMARY_FILENAME).unlink(missing_ok=True)
+        for old_case in existing:
+            shutil.rmtree(old_case)
     output_path.mkdir(parents=True, exist_ok=True)
 
     summary: List[CaseInfo] = []
@@ -183,6 +206,9 @@ def generate_test_cases(
             )
             summary.append(case_info)
 
+    if not summary:
+        raise RuntimeError("No test cases were generated; see the log for the geometry errors.")
+
     # 5. Write global summary
     summary_data = {
         "generation_date": datetime.now().isoformat(),
@@ -190,12 +216,22 @@ def generate_test_cases(
         "num_cases": len(summary),
         "test_cases": [c.to_dict() for c in summary],
     }
-    (output_path / "test_cases_summary.json").write_text(
+    (output_path / _SUMMARY_FILENAME).write_text(
         json.dumps(summary_data, indent=4), encoding="utf-8"
     )
 
     _log(log, f"Successfully generated {len(summary)} test cases in '{output_path}'")
     return summary
+
+
+def find_existing_case_dirs(output_path: Path) -> List[Path]:
+    """Return the case folders a previous generation left in *output_path*."""
+    if not output_path.is_dir():
+        return []
+    return sorted(
+        p for p in output_path.iterdir()
+        if p.is_dir() and _CASE_DIR_PATTERN.fullmatch(p.name)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -229,18 +265,13 @@ def _grid_combos(variations: List[ParameterVariation]) -> List[Tuple[Any, ...]]:
         values: List[Any] = []
         if ptype == "float":
             values = np.linspace(v.start, v.end, v.steps).tolist() if v.steps > 1 else [v.start]
-        elif ptype == "int":
-            if v.int_mode == "Range":
-                values = (
-                    np.round(np.linspace(v.start, v.end, v.steps)).astype(int).tolist()
-                    if v.steps > 1 else [int(round(v.start))]
-                )
-            else:
-                values = v.int_list or [int(round(v.start))]
-        elif ptype == "bool":
-            values = [True, False] if "Vary" in v.bool_choice else [v.bool_choice == "True"]
-        elif ptype == "option":
-            values = v.options_list or [str(v.param_info.original_value)]
+        elif ptype == "int" and v.int_mode == "Range":
+            values = (
+                np.round(np.linspace(v.start, v.end, v.steps)).astype(int).tolist()
+                if v.steps > 1 else [int(round(v.start))]
+            )
+        else:
+            values = _discrete_choices(v)
         value_lists.append(values or [v.param_info.original_value])
     return list(itertools.product(*value_lists))
 
@@ -263,12 +294,16 @@ def _sample_combos(
     num_samples: int,
     log: Optional[Callable[[str], None]],
 ) -> List[Tuple[Any, ...]]:
-    """Latin-hypercube / uniform / normal sampling."""
-    numeric = [v for v in variations if v.param_info.type.value in {"float", "int"}]
-    if not numeric:
+    """
+    Latin-hypercube / uniform / normal sampling.
+
+    Every variation gets its own column, so each tuple lines up with
+    *variations* even when bool / option parameters are mixed in.
+    """
+    if not any(v.param_info.type.value in {"float", "int"} for v in variations):
         raise ValueError("Sampling distributions require numeric parameters.")
 
-    d = len(numeric)
+    d = len(variations)
     try:
         from scipy.stats import qmc  # type: ignore
         sample = qmc.LatinHypercube(d=d).random(n=num_samples)
@@ -276,11 +311,32 @@ def _sample_combos(
         _log(log, "Warning: 'scipy' not found. Falling back to uniform random.")
         sample = np.random.rand(num_samples, d)
 
-    columns = [
-        v.start + (v.end - v.start) * sample[:, i]
-        for i, v in enumerate(numeric)
-    ]
+    columns = [_scale_samples(v, sample[:, i]) for i, v in enumerate(variations)]
     return list(zip(*columns))
+
+
+def _scale_samples(variation: ParameterVariation, unit: np.ndarray) -> List[Any]:
+    """Map samples in [0, 1) onto the values *variation* allows."""
+    ptype = variation.param_info.type.value
+    if ptype == "float":
+        return (variation.start + (variation.end - variation.start) * unit).tolist()
+
+    if ptype == "int" and variation.int_mode == "Range":
+        low, high = sorted((int(round(variation.start)), int(round(variation.end))))
+        return (low + np.floor(unit * (high - low + 1)).astype(int)).tolist()
+
+    choices = _discrete_choices(variation)
+    return [choices[int(u * len(choices))] for u in unit]
+
+
+def _discrete_choices(v: ParameterVariation) -> List[Any]:
+    """Explicit values for an int list, bool or option parameter."""
+    ptype = v.param_info.type.value
+    if ptype == "int":
+        return v.int_list or [int(round(v.start))]
+    if ptype == "bool":
+        return [True, False] if "Vary" in v.bool_choice else [v.bool_choice == "True"]
+    return v.options_list or [str(v.param_info.original_value)]
 
 
 # ---------------------------------------------------------------------------

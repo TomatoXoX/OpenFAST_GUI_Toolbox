@@ -26,7 +26,7 @@ import threading
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.models import CaseInfo, CaseStatus
 
@@ -57,6 +57,17 @@ class PostProcConfig:
     num_workers: int = 1
 
 
+class _BusQueue:
+    """Gives the ``processing`` runners the queue-style ``put`` they expect."""
+
+    def __init__(self, bus: MessageBus) -> None:
+        self._bus = bus
+
+    def put(self, message: Tuple[str, Any]) -> None:
+        channel, payload = message
+        self._bus(channel, payload)
+
+
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
@@ -78,6 +89,7 @@ class PostProcessingService:
         config: PostProcConfig,
     ) -> None:
         self._bus = message_bus
+        self._runner_queue = _BusQueue(message_bus)
         self._cfg = config
         self._plotting_lock = threading.Lock()
 
@@ -237,7 +249,7 @@ class PostProcessingService:
     def _step_convert(self, case_name: str, out_file: Path, csv_path: Path) -> bool:
         try:
             from processing import ConverterRunner  # type: ignore
-            converter = ConverterRunner(self._bus, case_name, "post_proc_log")
+            converter = ConverterRunner(self._runner_queue, case_name, "post_proc_log")
             if not converter.convert_openfast_to_csv_robust(str(out_file), str(csv_path)):
                 self._bus("post_proc_log", f"[{case_name}] CSV conversion failed.")
                 return False
@@ -261,7 +273,7 @@ class PostProcessingService:
             from processing import DalembertRunner  # type: ignore
             dal_dir = case_path / "dalembert_analysis"
             dal_dir.mkdir(exist_ok=True)
-            DalembertRunner(self._bus, case_name, "post_proc_log").run(
+            DalembertRunner(self._runner_queue, case_name, "post_proc_log").run(
                 fst=str(case_path / fst_file),
                 glue_out=str(out_file),
                 outdir=str(dal_dir),
@@ -287,7 +299,7 @@ class PostProcessingService:
                 from processing import PlottingRunner  # type: ignore
                 plot_dir = case_path / "plots"
                 plot_dir.mkdir(exist_ok=True)
-                PlottingRunner(self._bus, case_name, "post_proc_log").run(
+                PlottingRunner(self._runner_queue, case_name, "post_proc_log").run(
                     csv_file=str(csv_path),
                     output_dir=str(plot_dir),
                     case_name=case_name,
@@ -322,7 +334,7 @@ class PostProcessingService:
                     return True
                 freq_dir = case_path / "frequency_analysis"
                 freq_dir.mkdir(exist_ok=True)
-                FrequencyAnalysisRunner(self._bus, case_name, "post_proc_log").run(
+                FrequencyAnalysisRunner(self._runner_queue, case_name, "post_proc_log").run(
                     csv_file=str(csv_path),
                     column_name=self._cfg.frequency_analysis_column,
                     output_dir=str(freq_dir),

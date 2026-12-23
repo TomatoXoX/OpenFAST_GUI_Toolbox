@@ -29,6 +29,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Callable, Dict, Optional
 
+from core.models import ParameterVariation
 from design_system import Colors, Spacing
 
 
@@ -263,6 +264,24 @@ class ParameterRow(ttk.Frame):
                 if o.strip()
             ]
         return kwargs
+
+    def set_from_variation(self, variation: ParameterVariation) -> None:
+        """Show the values stored in *variation* instead of the defaults."""
+        param_type = self.param_info.get("type", "float")
+        if variation.csv_values:
+            self.csv_var.set(", ".join(str(v) for v in variation.csv_values))
+        if param_type in ("float", "int"):
+            self.start_var.set(variation.start)
+            self.end_var.set(variation.end)
+            self.steps_var.set(variation.steps)
+        if param_type == "int":
+            self.int_mode_var.set(variation.int_mode)
+            if variation.int_list:
+                self.list_var.set(", ".join(str(v) for v in variation.int_list))
+        elif param_type == "bool":
+            self.bool_var.set(variation.bool_choice)
+        elif param_type == "option" and variation.options_list:
+            self.options_var.set(", ".join(f'"{o}"' for o in variation.options_list))
 
     def count_values(self, dist_mode: str) -> int:
         """Return the number of distinct values this row contributes."""

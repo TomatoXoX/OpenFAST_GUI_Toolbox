@@ -140,6 +140,7 @@ class DalembertRunner:
 
         except Exception as exc:  # pragma: no cover - logging driven
             self.logger.error(f"FATAL ERROR in d'Alembert analysis: {exc}\n{traceback.format_exc()}")
+            raise
         finally:
             self.logger.info("========== d'Alembert staticization: END ==========")
 
@@ -542,7 +543,11 @@ class DalembertRunner:
             raise RuntimeError(f"Header 'Time' not found in {path}")
 
         try:
-            df = pd.read_csv(path, sep=r"\s+", header=header_line_num, encoding="utf-8", low_memory=True)
+            # header_line_num counts blank lines too, so pandas must not skip them.
+            df = pd.read_csv(
+                path, sep=r"\s+", header=header_line_num, encoding="utf-8",
+                low_memory=True, skip_blank_lines=False,
+            ).dropna(how="all")
             if not pd.api.types.is_numeric_dtype(df.iloc[0, 0]):
                 df = df.iloc[1:].reset_index(drop=True)
 

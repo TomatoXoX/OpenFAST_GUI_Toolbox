@@ -31,6 +31,7 @@ import gc
 import logging
 import os
 import queue
+import re
 import subprocess
 import threading
 import traceback
@@ -41,6 +42,16 @@ from typing import Any, Callable, Dict, List, Optional
 from core.models import CaseInfo, CaseStatus
 
 logger = logging.getLogger(__name__)
+
+# Lines that mean the run died, for builds that still exit with code 0.
+# Deliberately narrow: "error" also appears in ordinary solver output.
+_FATAL_OUTPUT = re.compile(
+    r"\baborting\s+(open)?fast\b"
+    r"|fortran runtime error"
+    r"|forrtl:\s*severe"
+    r"|simulation error level:\s*(fatal|severe)",
+    re.IGNORECASE,
+)
 
 # Type alias for a callable message bus
 MessageBus = Callable[[str, Any], None]
@@ -167,13 +178,10 @@ class SimulationRunService:
             )
 
             has_error = False
-            error_keywords = [
-                "error:", "error ", "aborting", "failed", "fortran runtime error"
-            ]
             for line in iter(process.stdout.readline, ""):
                 log_handle.write(line)
                 self._bus("run_log", f"[{case_name}] {line.rstrip()}")
-                if any(kw in line.lower() for kw in error_keywords):
+                if _FATAL_OUTPUT.search(line):
                     has_error = True
 
             process.wait()
@@ -182,7 +190,7 @@ class SimulationRunService:
             if process.returncode != 0 or has_error:
                 result_msg = (
                     f"Error (code {process.returncode})"
-                    if not has_error
+                    if process.returncode != 0
                     else "Error (in output)"
                 )
                 status = CaseStatus.FAILED.value

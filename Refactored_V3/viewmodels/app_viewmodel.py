@@ -233,10 +233,15 @@ class AppViewModel(ObservableMixin):
     # Case generation
     # ------------------------------------------------------------------
 
-    def _do_generate_cases(self, confirm_large: Optional[Callable[[int], bool]] = None) -> None:
+    def _do_generate_cases(
+        self,
+        confirm_large: Optional[Callable[[int], bool]] = None,
+        confirm_overwrite: Optional[Callable[[int], bool]] = None,
+    ) -> None:
         """
         Generate test cases.  *confirm_large* is a callable the View provides
-        that shows a confirmation dialog for large batches.
+        that shows a confirmation dialog for large batches; *confirm_overwrite*
+        does the same before previously generated cases are deleted.
         """
         if not self.file_structure:
             self.message_queue.put(("error", "Run 'Discover Parameters' first."))
@@ -260,6 +265,7 @@ class AppViewModel(ObservableMixin):
                 num_samples=self.num_cases,
                 log=self._setup_log,
                 confirm_large=confirm_large,
+                confirm_overwrite=confirm_overwrite,
             )
             self.message_queue.put(("cases_generated", summary))
         except Exception as exc:
