@@ -1,6 +1,6 @@
 import traceback
 from pathlib import Path
-from typing import Optional
+from typing import Dict, List
 
 import numpy as np
 
@@ -69,12 +69,16 @@ class ConverterRunner:
                     return False
 
                 # Handle duplicate column names
+                reserved = set(column_names)
                 seen: Dict[str, int] = {}
                 unique_columns: List[str] = []
                 for col in column_names:
                     if col in seen:
                         seen[col] += 1
                         new_col_name = f"{col}_{seen[col]}"
+                        while new_col_name in reserved:
+                            seen[col] += 1
+                            new_col_name = f"{col}_{seen[col]}"
                         self.log(f"Warning: Duplicate column '{col}' found. Renaming to '{new_col_name}'.")
                         unique_columns.append(new_col_name)
                     else:
